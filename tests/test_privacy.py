@@ -99,6 +99,8 @@ class PublicServer(unittest.TestCase):
         status, body, headers = self.ask("POST", "/api/talk", q, {**js, "X-Party": "1"})
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(body)["saved"])
+        for odd in ("[[1]]", "%5B%5B%22a%22%2C%22b%22%5D%5D", "nonsense", "7"):
+            self.assertEqual(self.ask("POST", "/api/talk", q, {**js, "X-Party": "1", "X-Before": odd})[0], 200, odd)
         self.assertIn("HttpOnly", headers["Set-Cookie"])
 
 

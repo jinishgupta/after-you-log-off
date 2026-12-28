@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "host"), str(ROOT / "guests")]
 import app_github  # noqa: E402
 import visit  # noqa: E402
-from checks import VISITOR_CHECKS, find_gossip  # noqa: E402
+from checks import VISITOR_CHECKS, background, find_gossip  # noqa: E402
 from gateway import GatewayError  # noqa: E402
 from talk import Limits  # noqa: E402
 from writer import MAX_WORDS, line_problems, plain_scene  # noqa: E402
@@ -69,6 +69,12 @@ class Gossip(unittest.TestCase):
         away = [fact(i, f"2026-11-{d:02d}T12:00:00", f"part {i}") for i, d in enumerate((7, 8, 14, 15, 21, 23))]
         self.assertEqual([f["detail"] for f in find_gossip(away, TODAY, VISITOR_CHECKS)], ["5 of 6 commits were on a weekend"])
         self.assertEqual(find_gossip([fact(1, "2026-12-28T10:00:00", "hello")], TODAY, VISITOR_CHECKS), [])
+
+    def test_background_answers_plain_questions(self):
+        got = {f["id"]: f["detail"] for f in background(BUSY, TODAY)}
+        self.assertEqual(got["know-latest"], '11 Apr at 2:17 am in game: "fix"')
+        self.assertEqual((got["know-projects"], got["know-hours"]), ("game 8", "8 after midnight"))
+        self.assertEqual(background([], TODAY), [])
 
     def test_the_plain_scene_is_always_true(self):
         found = find_gossip(BUSY, TODAY, VISITOR_CHECKS)

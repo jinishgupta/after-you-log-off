@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
-from checks import VISITOR_CHECKS, find_gossip, receipt
+from checks import VISITOR_CHECKS, background, find_gossip, receipt
 from gateway import GatewayError
 from talk import Limits
 from voices import read_out
@@ -92,7 +92,8 @@ class Visits:
 
     def build(self, login, offset, who):
         today = date.today()
-        findings = receipt(find_gossip(self.facts(login, offset), today, VISITOR_CHECKS), 5)
+        facts = self.facts(login, offset)
+        findings = receipt(find_gossip(facts, today, VISITOR_CHECKS), 5)
         lines = write_scene(findings, tries=QUICK, timeout=8)[0] if findings else None
         lines = lines or plain_scene(findings)
         stock = json.loads((ROOT / "fixtures/scene.json").read_text(encoding="utf-8"))
@@ -107,7 +108,7 @@ class Visits:
                  "lines": said[:n], "shh": said[n], "freeze": said[n + 1], "canned": said[n + 2:],
                  "receipt": [{k: f[k] for k in ("id", "check", "title", "detail", "sources")} for f in findings[:3]]}
         with self.lock:
-            self.parties[id_] = {"who": who, "scene": scene, "findings": findings, "sounds": sounds}
+            self.parties[id_] = {"who": who, "scene": scene, "findings": findings + background(facts, today), "sounds": sounds}
             while len(self.parties) > self.keep:
                 self.parties.pop(next(iter(self.parties)))
         clock = threading.Timer(self.minutes * 60, self.forget, [id_])

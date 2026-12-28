@@ -27,8 +27,9 @@ Santa's accounts are staged and his data is made up, but the party reads it from
 1. The host asks each guest for short fact cards over Fly's private network.
 2. Plain code compares them and finds contradictions (`host/checks.py`). The AI never decides what is true.
 3. A scene is written. Santa's opening scene is hand-written; when the gossip changes, Gemini writes a new one. Either way, a validator rejects any number, quotation or source that is not in the evidence (`host/writer.py`).
-4. Gemini acts the lines, following a note on how to deliver each one. Deepgram is the backup voice and turns spoken questions into text.
-5. Every night at 11:30 pm the host checks the apps again, and throws a new party only if there is new gossip.
+4. Ask them something and one guest answers from the evidence while another undercuts it. The same validator checks both lines, and the page sends your last three questions along so they can follow the conversation.
+5. Gemini acts the lines, following a note on how to deliver each one. Deepgram is the backup voice and turns spoken questions into text.
+6. Every night at 11:30 pm the host checks the apps again, and throws a new party only if there is new gossip.
 
 ## Three apps, three Sprites, no keys inside
 
@@ -57,7 +58,7 @@ The public page serves Santa only. Your own party (`PARTY=me`) is a separate, pr
 
 ## Privacy
 
-- Questions you ask are sent to Google's Gemini to be answered. Spoken ones go to Deepgram first, to be turned into text. Deepgram or Gemini voices the reply. We do not keep recordings or questions.
+- Questions you ask are sent to Google's Gemini to be answered. Spoken ones go to Deepgram first, to be turned into text. Deepgram or Gemini voices the reply. We do not keep recordings or questions: only your open page remembers the last three, and it sends them along with the next one.
 - If you type a GitHub username, facts from its public repos, such as repo names, commit messages and times, go to Gemini and Deepgram to write and voice the party. We delete it after 30 minutes.
 - This project uses Gemini's free tier, where Google may use what is sent to improve its products.
 - One cookie counts your questions and parties for a day. It holds a random number and nothing else.

@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "host"))
 
-from checks import find_gossip, receipt  # noqa: E402
+from checks import background, find_gossip, receipt  # noqa: E402
 from gateway import GatewayError  # noqa: E402
 from voices import perform  # noqa: E402
 from writer import scene_problems, write_scene  # noqa: E402
@@ -124,6 +124,9 @@ def main():
         record(scene, fresh / "audio")
     (fresh / "scene.json").write_text(json.dumps(scene, ensure_ascii=False, indent=1), encoding="utf-8")
     (fresh / "findings.json").write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")
+    if a.who == "santa":  # your own party answers from the gossip alone, so nothing more of yours goes to Gemini
+        known = background(facts["facts"], facts["today"])
+        (fresh / "known.json").write_text(json.dumps(known, ensure_ascii=False, indent=1), encoding="utf-8")
     shutil.rmtree(live, ignore_errors=True)
     fresh.rename(live)
     print(f"Party ready for {a.who}: {len(scene['lines'])} lines, {len(findings)} findings, written by {scene['writer']}")

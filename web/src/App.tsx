@@ -38,6 +38,8 @@ export default function App() {
   const audio = useRef<PartyAudio | null>(null)
   /** Goes up whenever the story changes course, so an older thread knows to stop. */
   const run = useRef(0)
+  /** The last few questions and answers. Only this page remembers them. */
+  const talked = useRef<[string, string][]>([])
 
   const setPhase = useCallback((p: Phase) => {
     stage.phase = p
@@ -45,6 +47,7 @@ export default function App() {
   }, [])
 
   const host = useCallback((s: Scene) => {
+    talked.current = []
     setScene(s)
     const [first, second, ...rest] = s.lines
     fetchAhead([first, second, s.freeze, ...rest, s.shh, ...s.canned].filter(Boolean))
@@ -169,7 +172,7 @@ export default function App() {
     const typed = typeof body === 'string'
     const answer = scene.backup ? Promise.resolve({ ...scene.canned[Math.floor(Math.random() * scene.canned.length)], question: undefined }) : fetch('/api/talk', {
       method: 'POST',
-      headers: { 'X-Party': '1', 'Content-Type': typed ? 'application/json' : body.type, ...(scene.visit ? { 'X-Visit': scene.visit } : {}) },
+      headers: { 'X-Party': '1', 'Content-Type': typed ? 'application/json' : body.type, ...(scene.visit ? { 'X-Visit': scene.visit } : {}), 'X-Before': encodeURIComponent(JSON.stringify(talked.current)) },
       body: typed ? JSON.stringify({ text: body }) : body,
       signal: AbortSignal.timeout(20000),
     }).then((r) => {
@@ -179,8 +182,15 @@ export default function App() {
     const [got] = await Promise.all([answer, wait(1100)])
     stage.glancing = false
     if (run.current !== mine) return setBusy(false)
-    setAsked(got.question ?? (typed ? body : ''))
-    await say(a, got)
+    const question = got.question ?? (typed ? body : '')
+    const lines: Line[] = got.then ? [got, got.then] : [got]
+    if (question && got.saved === false) talked.current = [...talked.current, [question, lines.map((l) => `${l.speaker}: ${l.text}`).join('\n')] as [string, string]].slice(-3)
+    fetchAhead(lines)
+    setAsked(question)
+    for (const l of lines) {
+      await say(a, l)
+      if (run.current !== mine) return setBusy(false)
+    }
     setBusy(false)
     await wait(3500)
     if (run.current === mine) {

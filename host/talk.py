@@ -66,16 +66,20 @@ def saved_reply(scene, question=""):
     return {**random.choice(scene["canned"]), "question": question, "saved": True}
 
 
-def reply(scene, findings, limits, voices, visitor, text="", audio=b"", content_type="", plain=False):
+def reply(scene, findings, limits, voices, visitor, text="", audio=b"", content_type="", plain=False,
+          owner="", before=()):
     if not limits.take(visitor):
         return saved_reply(scene, text)
     try:
         question = text.strip() or (listen(audio, content_type) if audio else "")
         if not question:
             return {**saved_reply(scene), "heard": False}
-        line = write_reply(question, findings)
-        return {"speaker": line["speaker"], "text": line["text"], "mood": line["mood"], "question": question,
-                "saved": False, "audio": f"/audio/reply/{voices.add(line, plain)}"}
+        answer, comeback = write_reply(question, findings, owner, before)
+
+        def spoken(line):
+            return {"speaker": line["speaker"], "text": line["text"], "mood": line["mood"],
+                    "audio": f"/audio/reply/{voices.add(line, plain)}"}
+        return {**spoken(answer), "question": question, "saved": False, **({"then": spoken(comeback)} if comeback else {})}
     except (GatewayError, KeyError, IndexError, ValueError) as e:
         print(f"talk: saved reply used: {e}", file=sys.stderr)
         return saved_reply(scene, text)

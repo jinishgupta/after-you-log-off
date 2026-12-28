@@ -26,6 +26,11 @@ def line(text, cites=(), speaker="github"):
 
 
 class Validator(unittest.TestCase):
+    def test_number_words_are_checked_too(self):
+        for text, want in (("fourteen commits", {"14"}), ("the eighteenth", {"18"}), ("twenty three times", {"23"}), ("at four fifty", {"4", "50"}),
+                           ("the twenty-first", {"20"}), ("dozens", {"12"}), ("one of us", set()), ("twenty one", {"21"}), ("both of them", set())):
+            self.assertEqual(writer.numbers_in(text), want, text)
+
     def test_hand_written_scene_is_valid(self):
         self.assertEqual(writer.scene_problems(SCENE["lines"], FOUND), [])
         for ln in [SCENE["shh"], SCENE["freeze"], *SCENE["canned"]]:
@@ -166,20 +171,29 @@ class Talk(unittest.TestCase):
         self.voices = talk.Voices()
 
     def test_a_rejected_line_gets_a_second_try(self):
-        with mock.patch.object(writer, "ask", side_effect=[line("It was 99 times."), line("No comment.")]) as ask:
-            self.assertEqual(writer.write_reply("Why?", FOUND)["text"], "No comment.")
+        def take(answer, comeback="It was me."):
+            return [{"answer": line(answer), "comeback": line(comeback, speaker="notion")}]
+        with mock.patch.object(writer, "ask", side_effect=[take("It was 99 times."), take("No comment.")]) as ask:
+            answer, comeback = writer.write_reply("Why?", FOUND, "Santa", [("Who?", "github: Me.")])
+        self.assertEqual((answer["text"], comeback["text"]), ("No comment.", "It was me."))
+        self.assertIn("Owner: Who?\ngithub: Me.", ask.call_args.args[1])
         self.assertIn("rejected", ask.call_args.args[1])
-        with mock.patch.object(writer, "ask", return_value=line("It was 99 times.")), self.assertRaises(GatewayError):
+        self.assertEqual(writer.pick(take("Fine.", "It was 99 times."), FOUND)[1], None)
+        self.assertEqual(writer.pick([None, {}, *take("It was 99."), *take("Fine.")], FOUND)[0]["text"], "Fine.")
+        self.assertEqual(writer.pick([{"answer": line("Fine."), "comeback": line("Same guest.")}], FOUND)[1], None)
+        with mock.patch.object(writer, "ask", return_value=take("It was 99 times.")), self.assertRaises(GatewayError):
             writer.write_reply("Why?", FOUND)
 
     def ask(self, limits=None, **kw):
         return talk.reply(SCENE, FOUND, limits or talk.Limits(), self.voices, "v", **kw)
 
     def test_good_reply(self):
-        with mock.patch.object(talk, "write_reply", return_value=line("No.")), \
+        with mock.patch.object(talk, "write_reply", return_value=(line("No."), line("Yes."))), \
                 mock.patch.object(talk, "perform", return_value=(b"wav", "wav")) as spoke:
             r = self.ask(text="Were you talking about me?")
             self.assertFalse(r["saved"])
+            self.assertEqual((r["text"], r["then"]["text"]), ("No.", "Yes."))
+            self.assertNotEqual(r["audio"], r["then"]["audio"])
             id_ = r["audio"].rsplit("/", 1)[1]
             self.assertEqual([self.voices.get(id_), self.voices.get(id_)], [(b"wav", "audio/wav")] * 2)
             self.assertEqual(spoke.call_count, 1)

@@ -43,8 +43,13 @@ def squeezed(path, changed):
     return gzip.compress(path.read_bytes(), 9, mtime=0)
 
 
-def load(name):
-    return json.loads((DATA / name).read_text(encoding="utf-8"))
+def load(name, missing=None):
+    try:
+        return json.loads((DATA / name).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        if missing is None:
+            raise
+        return missing
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -151,6 +156,14 @@ class Handler(BaseHTTPRequestHandler):
         except Problem as e:
             self.send(e.status, {"error": str(e)}, headers=extra)
 
+    def before(self):
+        """The last few questions and answers, which the page remembers so that we do not have to."""
+        try:
+            said = json.loads(unquote(self.headers.get("X-Before", "")[:6000]))
+            return [(str(q)[:300], str(a)[:400]) for q, a in said][-3:]
+        except (ValueError, TypeError):
+            return []
+
     def talk(self, body):
         kind = self.headers.get("Content-Type", "").split(";")[0].strip()
         text, audio = "", b""
@@ -168,10 +181,12 @@ class Handler(BaseHTTPRequestHandler):
             party = VISITS.get(self.headers["X-Visit"])
             if not party:
                 return self.send(410, {"error": "This party is over. Type your username again to start another."})
-            scene, findings = party["scene"], party["findings"]
+            scene, findings, owner = party["scene"], party["findings"], party["scene"]["name"]
         else:
-            party, scene, findings = None, load("scene.json"), load("findings.json")
-        self.send(200, reply(scene, findings, LIMITS, VOICES, guest, text, audio, kind, plain=bool(party)), headers=extra)
+            party, scene, owner = None, load("scene.json"), "Santa Claus" if PARTY == "santa" else ""
+            findings = load("findings.json") + load("known.json", [])
+        self.send(200, reply(scene, findings, LIMITS, VOICES, guest, text, audio, kind, plain=bool(party),
+                             owner=owner, before=self.before()), headers=extra)
 
     def nag(self, body):
         """The only thing that writes to an account, and only when its owner clicks."""

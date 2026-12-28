@@ -178,6 +178,37 @@ def find_gossip(facts, today, checks=CHECKS):
     return out
 
 
+def background(facts, today):
+    """Plain true things the guests may use to answer questions. They are not gossip, so they stay off the note."""
+    if isinstance(today, str):
+        today = date.fromisoformat(today)
+    out = []
+    commits = sorted((f for f in facts if f["kind"] == "commit" and when(f).date() <= today), key=when)
+    if commits:
+        last = commits[-1]
+        said = f": \"{last['data']['message']}\"" if last["data"]["message"] else ""
+        out.append(finding("know-latest", "background", "Latest commit",
+                           f"{dated(when(last).date(), today)} at {clock(when(last))} in {last['data']['repo']}{said}", [last]))
+        by_repo = Counter(c["data"]["repo"] for c in commits)
+        out.append(finding("know-projects", "background", "Recent commits in each project",
+                           ", ".join(f"{repo} {n}" for repo, n in by_repo.most_common(8)), commits[-1:]))
+        messages = [c for c in commits if c["data"]["message"]][-5:]
+        out.append(finding("know-messages", "background", "Newest commit messages",
+                           ", ".join(f"\"{c['data']['message']}\"" for c in reversed(messages)), messages))
+        parts = Counter("after midnight" if when(c).hour < 5 else "in the morning" if when(c).hour < 12
+                        else "in the afternoon" if when(c).hour < 18 else "in the evening" for c in commits)
+        out.append(finding("know-hours", "background", "When they usually commit",
+                           ", ".join(f"{n} {part}" for part, n in parts.most_common()), commits[-1:]))
+    for p in [f for f in facts if f["kind"] == "page"][:4]:
+        d = p["data"]
+        out.append(finding(f"know-{p['id']}", "background", d["title"], "A Notion page" + (f". {d['done']} of {d['total']} boxes ticked" if d["total"] else ""), [p]))
+    events = sorted((f for f in facts if f["kind"] == "event"), key=when)
+    if events:
+        out.append(finding("know-events", "background", "Things in the calendar",
+                           ", ".join(f"{e['data']['title']} ({nice(when(e))})" for e in events[-8:]), events[-1:]))
+    return out
+
+
 def receipt(findings, limit=3):
     """One item per kind of slip first, so the note is varied."""
     first, rest, kinds = [], [], set()
