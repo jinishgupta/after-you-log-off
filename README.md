@@ -93,4 +93,4 @@ python tests/test_privacy.py
 python tests/test_visit.py
 ```
 
-Built with Claude Code. The tune is Jingle Bells (1857, public domain). GitHub, Notion and Google Calendar are trademarks of their owners, who are not involved in this project.
+The tune is Jingle Bells (1857, public domain). GitHub, Notion and Google Calendar are trademarks of their owners, who are not involved in this project.
