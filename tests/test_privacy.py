@@ -1,4 +1,5 @@
 """The public party must never serve private data, and the repo must never hold any."""
+import gzip
 import http.client
 import json
 import os
@@ -68,6 +69,15 @@ class PublicServer(unittest.TestCase):
                      "/data/me/scene.json", "/who.json"):
             _, body, _ = self.ask("GET", path)
             self.assertNotIn(SECRET, body, path)
+
+    def test_pages_are_compressed_when_asked(self):
+        c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=5)
+        c.request("GET", "/", headers={"Accept-Encoding": "gzip"})
+        r = c.getresponse()
+        self.assertEqual((r.getheader("Content-Encoding"), gzip.decompress(r.read())), ("gzip", b"<p>party</p>"))
+        c.close()
+        _, body, headers = self.ask("GET", "/")
+        self.assertEqual((body, headers.get("Content-Encoding")), ("<p>party</p>", None))
 
     def test_public_party_cannot_write(self):
         status, _, _ = self.ask("POST", "/api/nag", '{"id":"slip-sleigh-v2"}', {"X-Party": "1"})

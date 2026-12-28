@@ -7,7 +7,8 @@ import { Receipt } from './ui/Receipt'
 import { Subtitles } from './ui/Subtitles'
 import { Talk } from './ui/Talk'
 
-const World = lazy(() => import('./scene/World'))
+const loadWorld = () => import('./scene/World')
+const World = lazy(loadWorld)
 const FlatFallback = lazy(() => import('./ui/FlatFallback'))
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
@@ -60,6 +61,8 @@ export default function App() {
 
   useEffect(() => {
     fetchScene()
+    // The room is the biggest file, so fetch it alongside the party. If this fails, showing it tries again.
+    if (solid) loadWorld().catch(() => {})
     // The lettering in the room is drawn with this font, so wait for it, but not forever.
     Promise.race([document.fonts.load('40px "Bagel Fat One"', 'Aa'), wait(2500)]).then(() => setFonts(true))
     const move = (e: PointerEvent) => {
@@ -72,7 +75,7 @@ export default function App() {
       removeEventListener('pointermove', move)
       removeEventListener('pointerdown', move)
     }
-  }, [fetchScene])
+  }, [fetchScene, solid])
 
   const ready = useCallback(() => setDrawn(true), [])
   useEffect(() => {

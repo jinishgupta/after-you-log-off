@@ -1,9 +1,11 @@
 """Serve one party. PARTY=santa is the public one; PARTY=me runs as a separate, private service."""
+import gzip
 import json
 import mimetypes
 import os
 import secrets
 import sys
+from functools import lru_cache
 from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,6 +34,12 @@ def inside(folder, path):
     return target if target.is_relative_to(folder.resolve()) and target.is_file() else None
 
 
+@lru_cache(maxsize=32)
+def squeezed(path, changed):
+    """A page file, compressed. `changed` is its modified time, so a new version is compressed again."""
+    return gzip.compress(path.read_bytes(), 9, mtime=0)
+
+
 def load(name):
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
@@ -58,7 +66,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def file(self, path, cache):
         kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        self.send(200, path.read_bytes(), kind, [("Cache-Control", cache)])
+        headers = [("Cache-Control", cache)]
+        if kind.startswith("text/"):
+            headers.append(("Vary", "Accept-Encoding"))
+            if "gzip" in self.headers.get("Accept-Encoding", ""):
+                return self.send(200, squeezed(path, path.stat().st_mtime_ns), kind, [*headers, ("Content-Encoding", "gzip")])
+        self.send(200, path.read_bytes(), kind, headers)
 
     def do_GET(self):
         path = unquote(urlparse(self.path).path)
