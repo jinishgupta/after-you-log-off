@@ -4,6 +4,8 @@
 
 Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas). [Listen at the door](https://party-notion-caoq5.sprites.app), with the sound on.
 
+If the live party is asleep for good, there is a [saved copy](https://jinishgupta.github.io/after-you-log-off/) with the same voices and pre-written answers.
+
 ## What it does
 
 GitHub, Notion and Google Calendar each send a guest to a party. Each guest can read only its own app, so they have to gossip to work out what you are really up to: the deadline in your calendar, the last commit in your repo, the plan you never opened again.

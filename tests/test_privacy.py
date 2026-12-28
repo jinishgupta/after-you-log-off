@@ -104,8 +104,8 @@ class Repo(unittest.TestCase):
             dirs[:] = [d for d in dirs if d not in skip]
             for f in (Path(folder) / n for n in files if n not in skip):
                 if f.suffix in {".py", ".ts", ".tsx", ".json", ".md", ".css", ".html", ".ps1", ".ics"}:
-                    # Santa's two staged repos are public, and the backup copy links to them.
-                    text = re.sub(r"https://github\.com/[\w-]+/(?:sleigh-v2|santa-diet)/", "", f.read_text(encoding="utf-8"))
+                    # Santa's two staged repos and the backup page are public, so links to them are fine.
+                    text = re.sub(r"https://github\.com/[\w-]+/(?:sleigh-v2|santa-diet)/|https://[\w-]+\.github\.io/after-you-log-off/", "", f.read_text(encoding="utf-8"))
                     hit = bad.search(text)
                     self.assertIsNone(hit, f"{f.relative_to(ROOT)}: {hit and hit.group()}")
 
