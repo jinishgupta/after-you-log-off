@@ -12,6 +12,8 @@ GitHub, Notion and Google Calendar each send a guest to a party. Each guest can 
 
 You listen at the keyhole and walk in. The music dies, everyone freezes, and their eyes follow you. Then a till receipt lists what slipped, and you can ask them about it out loud.
 
+**Then make it about you.** Type a GitHub username and the same three apps gossip about that account's public commits: the 4 am ones, the "finally done" ones, the project nobody has touched since spring. Then walk in and ask them about it.
+
 Santa's accounts are staged and his data is made up, but the party reads it from a real calendar, real repos and real Notion pages.
 
 ## How it works
@@ -44,6 +46,22 @@ may use: ['github']
 
 The public page serves Santa only. Your own party (`PARTY=me`) is a separate, private service behind Fly's sign-in. Each Sprite also has a monthly spend limit.
 
+### When a visitor types a username
+
+- The GitHub guest reads up to 8 of that account's newest public repos. Private repos and forks are dropped, even if the connector could read them, and messages holding addresses, links or long keys are blanked.
+- The findings go to Gemini to write the scene, and Deepgram voices it. If Gemini is busy, code writes a plainer scene from the same facts.
+- Nothing is written to disk. Each party sits in memory under an unguessable name and is deleted after 30 minutes.
+- Only GitHub has evidence at these parties. Calendar and Notion just react.
+- Times use the visitor's own time zone, so someone else's "4 am" may really be their afternoon.
+- Limits: 6 parties and 8 questions a day per visitor, and 40 parties a day in total.
+
+## Privacy
+
+- Questions you ask are sent to Google's Gemini to be answered. Spoken ones go to Deepgram first, to be turned into text. Deepgram or Gemini voices the reply. We do not keep recordings or questions.
+- If you type a GitHub username, facts from its public repos, such as repo names, commit messages and times, go to Gemini and Deepgram to write and voice the party. We delete it after 30 minutes.
+- This project uses Gemini's free tier, where Google may use what is sent to improve its products.
+- One cookie counts your questions and parties for a day. It holds a random number and nothing else.
+
 ## Run it on your computer
 
 You need Python 3.10 or later and Node 20 or later. No accounts needed.
@@ -71,6 +89,7 @@ python tests/test_checks.py
 python tests/test_calendar.py
 python tests/test_validator.py
 python tests/test_privacy.py
+python tests/test_visit.py
 ```
 
 Built with Claude Code. The tune is Jingle Bells (1857, public domain). GitHub, Notion and Google Calendar are trademarks of their owners, who are not involved in this project.

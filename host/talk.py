@@ -7,7 +7,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 
 from gateway import GatewayError
-from voices import listen, perform
+from voices import listen, perform, read_out
 from writer import write_reply
 
 
@@ -37,10 +37,10 @@ class Voices:
     def __init__(self, keep=40):
         self.keep, self.lock, self.lines = keep, threading.Lock(), OrderedDict()
 
-    def add(self, line):
+    def add(self, line, plain=False):
         id_ = secrets.token_urlsafe(9)
         with self.lock:
-            self.lines[id_] = {"line": line, "lock": threading.Lock(), "sound": None}
+            self.lines[id_] = {"line": line, "plain": plain, "lock": threading.Lock(), "sound": None}
             while len(self.lines) > self.keep:
                 self.lines.popitem(last=False)
         return id_
@@ -54,7 +54,7 @@ class Voices:
         with entry["lock"]:
             if entry["sound"] is None:
                 try:
-                    sound, kind = perform(entry["line"])
+                    sound, kind = (read_out(entry["line"]), "mp3") if entry["plain"] else perform(entry["line"])
                     entry["sound"] = (sound, "audio/mpeg" if kind == "mp3" else "audio/wav")
                 except GatewayError as e:
                     print(f"talk: no voice: {e}", file=sys.stderr)
@@ -66,7 +66,7 @@ def saved_reply(scene, question=""):
     return {**random.choice(scene["canned"]), "question": question, "saved": True}
 
 
-def reply(scene, findings, limits, voices, visitor, text="", audio=b"", content_type=""):
+def reply(scene, findings, limits, voices, visitor, text="", audio=b"", content_type="", plain=False):
     if not limits.take(visitor):
         return saved_reply(scene, text)
     try:
@@ -75,7 +75,7 @@ def reply(scene, findings, limits, voices, visitor, text="", audio=b"", content_
             return {**saved_reply(scene), "heard": False}
         line = write_reply(question, findings)
         return {"speaker": line["speaker"], "text": line["text"], "mood": line["mood"], "question": question,
-                "saved": False, "audio": f"/audio/reply/{voices.add(line)}"}
+                "saved": False, "audio": f"/audio/reply/{voices.add(line, plain)}"}
     except (GatewayError, KeyError, IndexError, ValueError) as e:
         print(f"talk: saved reply used: {e}", file=sys.stderr)
         return saved_reply(scene, text)

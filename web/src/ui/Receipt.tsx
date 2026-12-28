@@ -35,7 +35,7 @@ export function Receipt({ scene }: { scene: Scene }) {
       <motion.aside className="receipt" drag dragElastic={0.16} dragConstraints={{ left: -320, right: 60, top: -60, bottom: 120 }}
         style={{ x, rotate: still ? 0 : swing }} aria-label="Hangover note">
         <h2>Hangover note</h2>
-        <p className="thanks">{scene.who === 'santa' ? 'Things Santa let slip this year' : 'Things you let slip this year'}</p>
+        <p className="thanks">{scene.who === 'santa' ? 'Things Santa let slip this year' : 'Things you let slip'}</p>
         <ul>
           {scene.receipt.map((s) => (
             <li key={s.id}>

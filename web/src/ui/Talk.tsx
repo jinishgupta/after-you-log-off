@@ -72,7 +72,7 @@ export function Talk({ busy, onAsk, saved }: { busy: boolean; onAsk: (body: Blob
       )}
       <input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} aria-label="Ask them something" placeholder="Were you talking about me?" />
       <button type="submit" disabled={busy || !text.trim()}>Ask</button>
-      <p className="fine">{problem ? <span className="problem" role="alert">{problem}</span> : saved ? 'This is a saved copy of the party, so the answers were written in advance.' : 'Questions are sent to Deepgram and Google to be answered. We do not keep recordings.'}</p>
+      {problem && <p className="fine problem" role="alert">{problem}</p>}
     </form>
   )
 }

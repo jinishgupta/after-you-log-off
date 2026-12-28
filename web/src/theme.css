@@ -51,7 +51,13 @@ button:disabled { cursor: default; opacity: 0.55; }
 h1 { font: 400 clamp(3.2rem, 7.4vw, 6.75rem)/0.88 'Bagel Fat One', sans-serif; letter-spacing: -0.015em; text-wrap: balance; }
 .title p { margin: 1.4rem 0 1.6rem; font-size: 1.1875rem; max-width: 26rem; text-wrap: pretty; }
 .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
-.notice { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: 1.1rem; font-size: 0.875rem; color: #c3d6d0; max-width: 40rem; }
+.visit { margin-top: 1.5rem; max-width: 27rem; }
+.visit label { display: block; font-weight: 700; margin-bottom: 0.4rem; }
+.visit .row { display: flex; gap: 0.5rem; }
+.visit input { flex: 1; min-width: 0; background: #0a1c18cc; color: inherit; border: 2px solid #4b6f66; border-radius: 999px; padding: 0.5rem 1rem; }
+.visit input::placeholder { color: #a3bdb5; }
+.visit button { background: #24483f; color: inherit; font-weight: 700; border-radius: 999px; padding: 0.5rem 1.1rem; white-space: nowrap; }
+.title .visit .small { margin: 0.45rem 0 0; font-size: 0.875rem; color: #c3d6d0; min-height: 1.5em; max-width: none; }
 .corner { position: absolute; top: 0.75rem; right: var(--edge); display: flex; gap: 1.25rem; font-size: 0.9375rem; text-shadow: 0 1px 6px #000a; }
 
 .subtitles { position: absolute; z-index: 2; inset: auto 0 7.25rem; display: grid; place-items: center; padding: 0 1rem; pointer-events: none; }
@@ -99,15 +105,19 @@ h1 { font: 400 clamp(3.2rem, 7.4vw, 6.75rem)/0.88 'Bagel Fat One', sans-serif; l
 .talk [type='submit'] { background: #24483f; color: inherit; }
 .talk input { min-width: 0; background: none; border: 0; border-bottom: 2px solid #4b6f66; color: inherit; padding: 0.4rem 0.5rem; }
 .talk input::placeholder { color: #a3bdb5; }
-.fine { grid-column: 1 / -1; font-size: 0.8125rem; color: #b4c9c2; text-align: center; padding: 0 0.5rem 0.1rem; }
+.fine { grid-column: 1 / -1; font-size: 0.8125rem; text-align: center; padding: 0 0.5rem 0.1rem; }
 .problem { color: #ffc6cf; }
 .receipt .problem { color: #8f1d2b; font-size: 0.875rem; }
 
 @media (max-aspect-ratio: 17/20) {
-  .title { left: 1.25rem; right: 1.25rem; top: auto; bottom: 4.25rem; width: auto; transform: none; }
+  .title { left: 1.25rem; right: 1.25rem; top: auto; bottom: 2rem; width: auto; transform: none; }
   h1 { font-size: clamp(2.9rem, 14vw, 5rem); }
   .title p { margin: 0.8rem 0 1.1rem; font-size: 1.0625rem; }
-  .notice { left: 1.25rem; right: 1.25rem; bottom: 0.75rem; font-size: 0.8125rem; }
+  .visit { margin-top: 0.8rem; max-width: none; }
+  .title .visit .small { margin: 0.35rem 0 0; font-size: 0.8125rem; min-height: 0; }
+  .title .visit .small:empty { margin: 0; }
+  .choices { gap: 0.25rem 0.75rem; }
+  .title .main { padding-inline: 1.2rem; }
   .receipt-drop { top: auto; bottom: 8.25rem; right: 1.5rem; width: min(19rem, calc(100vw - 3rem)); font-size: 0.875rem; }
   .receipt { padding: 1rem 1rem 1.2rem; }
   .receipt h2 { font-size: 1.3rem; }

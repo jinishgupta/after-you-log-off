@@ -20,14 +20,22 @@ guest = importlib.import_module(f"app_{GUEST}")
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
-        who = parse_qs(url.query).get("who", [""])[0]
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path != "/facts":
             status, body = 404, {"error": "Ask for /facts"}
         else:
             try:
-                status, body = 200, {"guest": GUEST, "facts": guest.facts(settings(who))}
+                if GUEST == "github" and "user" in query:
+                    cards = guest.public_facts(query["user"], query.get("offset", "+00:00"))
+                else:
+                    cards = guest.facts(settings(query.get("who", "")))
+                status, body = 200, {"guest": GUEST, "facts": cards}
             except KeyError as e:
                 status, body = 400, {"error": f"Missing setting or field: {e}"}
+            except LookupError:
+                status, body = 404, {"error": "No such GitHub user"}
+            except ValueError as e:
+                status, body = 400, {"error": str(e)}
             except GatewayError as e:
                 status, body = 502, {"error": str(e)}
         data = json.dumps(body, ensure_ascii=False).encode()

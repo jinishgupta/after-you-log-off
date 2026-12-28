@@ -83,6 +83,14 @@ class PublicServer(unittest.TestCase):
         status, _, _ = self.ask("POST", "/api/nag", '{"id":"slip-sleigh-v2"}', {"X-Party": "1"})
         self.assertEqual(status, 404)
 
+    def test_visitor_party_rules(self):
+        js = {"Content-Type": "application/json"}
+        self.assertEqual(self.ask("POST", "/api/visit", '{"user":"ann"}', js)[0], 403)
+        for bad in ('{"user":"../me"}', "[]", "{", '{"user":" "}'):
+            self.assertEqual(self.ask("POST", "/api/visit", bad, {**js, "X-Party": "1"})[0], 400, bad)
+        self.assertEqual(self.ask("GET", "/audio/visit/guess/0")[0], 404)
+        self.assertEqual(self.ask("POST", "/api/talk", '{"text":"hi"}', {**js, "X-Party": "1", "X-Visit": "guess"})[0], 410)
+
     def test_talk_rules(self):
         q, js = '{"text":"hi"}', {"Content-Type": "application/json"}
         self.assertEqual(self.ask("POST", "/api/talk", q, js)[0], 403)
@@ -105,7 +113,7 @@ class Repo(unittest.TestCase):
             for f in (Path(folder) / n for n in files if n not in skip):
                 if f.suffix in {".py", ".ts", ".tsx", ".json", ".md", ".css", ".html", ".ps1", ".ics"}:
                     # Santa's two staged repos and the backup page are public, so links to them are fine.
-                    text = re.sub(r"https://github\.com/[\w-]+/(?:sleigh-v2|santa-diet)/|https://[\w-]+\.github\.io/after-you-log-off/", "", f.read_text(encoding="utf-8"))
+                    text = re.sub(r"https://github\.com/[\w-]+/(?:sleigh-v2|santa-diet)/|https://github\.com/[\w-]+/after-you-log-off\b|https://[\w-]+\.github\.io/after-you-log-off/", "", f.read_text(encoding="utf-8"))
                     hit = bad.search(text)
                     self.assertIsNone(hit, f"{f.relative_to(ROOT)}: {hit and hit.group()}")
 

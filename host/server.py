@@ -16,13 +16,16 @@ sys.path.insert(0, str(ROOT / "host"))
 
 from gateway import GatewayError, call_json  # noqa: E402
 from talk import Limits, Voices, reply  # noqa: E402
+from visit import Problem, Visits  # noqa: E402
 
 PARTY = os.environ.get("PARTY", "santa")
 if PARTY not in ("santa", "me"):
     raise SystemExit("PARTY must be santa or me")
 DATA, SITE = ROOT / "data" / PARTY, ROOT / "web" / "dist"
-LIMITS = Limits(int(os.environ.get("ASKS_PER_VISITOR", 5)), int(os.environ.get("ASKS_PER_DAY", 100)))
+LIMITS = Limits(int(os.environ.get("ASKS_PER_VISITOR", 8)), int(os.environ.get("ASKS_PER_DAY", 100)))
 VOICES = Voices()
+VISITS = Visits(os.environ.get("GITHUB_GUEST", "http://facts--party-github.sprite.internal"),
+                Limits(int(os.environ.get("PARTIES_PER_VISITOR", 6)), int(os.environ.get("PARTIES_PER_DAY", 40))))
 MAX_BODY = 600_000  # about 8 seconds of compressed speech, with room to spare
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("font/woff2", ".woff2")
@@ -79,12 +82,16 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 scene = load("scene.json")
             except FileNotFoundError:
-                return self.send(503, {"error": "The party has not started. Run host/run_party.py first."})
+                return self.send(503, {"error": "The party has not started yet. Come back in a few minutes."})
             return self.send(200, {**scene, "can_nag": PARTY == "me" and bool(os.environ.get("NAG_REPO"))},
                              headers=[("Cache-Control", "no-store")])
         if path.startswith("/audio/reply/"):
             got = VOICES.get(path.rsplit("/", 1)[1])
             return self.send(200, *got, headers=[("Cache-Control", "no-store")]) if got else self.send(404, {"error": "No such recording"})
+        if path.startswith("/audio/visit/"):
+            id_, _, i = path[len("/audio/visit/"):].partition("/")
+            got = VISITS.sound(id_, i)
+            return self.send(200, got, "audio/mpeg", [("Cache-Control", "no-store")]) if got else self.send(404, {"error": "No such recording"})
         if path.startswith("/audio/"):
             found = inside(DATA / "audio", path[len("/audio/"):])
             return self.file(found, "no-cache") if found else self.send(404, {"error": "No such recording"})
@@ -118,9 +125,31 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {"error": "Open the party page to do this."})
         if path == "/api/talk":
             return self.talk(body)
+        if path == "/api/visit" and PARTY == "santa":
+            return self.visit(body)
         if path == "/api/nag" and PARTY == "me":
             return self.nag(body)
         self.send(404, {"error": "Not found"})
+
+    def known(self):
+        """This visitor's cookie, and the header that sets one if they are new."""
+        guest = self.visitor()
+        if guest:
+            return guest, []
+        guest = secrets.token_urlsafe(12)
+        return guest, [("Set-Cookie", f"guest={guest}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400")]
+
+    def visit(self, body):
+        try:
+            asked = json.loads(body)
+            login, offset = str(asked.get("user", ""))[:60], str(asked.get("offset", ""))[:6]
+        except (ValueError, AttributeError):
+            return self.send(400, {"error": "Type a GitHub username, such as octocat."})
+        guest, extra = self.known()
+        try:
+            self.send(200, VISITS.start(login, offset, guest), headers=[*extra, ("Cache-Control", "no-store")])
+        except Problem as e:
+            self.send(e.status, {"error": str(e)}, headers=extra)
 
     def talk(self, body):
         kind = self.headers.get("Content-Type", "").split(";")[0].strip()
@@ -134,12 +163,15 @@ class Handler(BaseHTTPRequestHandler):
             audio = body
         else:
             return self.send(415, {"error": "Send speech or text."})
-        guest = self.visitor()
-        extra = []
-        if not guest:
-            guest = secrets.token_urlsafe(12)
-            extra = [("Set-Cookie", f"guest={guest}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400")]
-        self.send(200, reply(load("scene.json"), load("findings.json"), LIMITS, VOICES, guest, text, audio, kind), headers=extra)
+        guest, extra = self.known()
+        if self.headers.get("X-Visit"):
+            party = VISITS.get(self.headers["X-Visit"])
+            if not party:
+                return self.send(410, {"error": "This party is over. Type your username again to start another."})
+            scene, findings = party["scene"], party["findings"]
+        else:
+            party, scene, findings = None, load("scene.json"), load("findings.json")
+        self.send(200, reply(scene, findings, LIMITS, VOICES, guest, text, audio, kind, plain=bool(party)), headers=extra)
 
     def nag(self, body):
         """The only thing that writes to an account, and only when its owner clicks."""

@@ -5,7 +5,10 @@ export type Line = { speaker: Guest; text: string; mood?: string; audio?: string
 export type Source = { app: Guest; label: string; url: string }
 export type Slip = { id: string; check: string; title: string; detail: string; sources: Source[] }
 export type Scene = {
-  who: 'santa' | 'me'
+  who: 'santa' | 'me' | 'guest'
+  /** A visitor's GitHub username, and the key to their short-lived party */
+  name?: string
+  visit?: string
   staged: boolean
   can_nag: boolean
   /** True in the copy that runs without a server */

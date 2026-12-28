@@ -6,6 +6,7 @@ import { Keyhole } from './ui/Keyhole'
 import { Receipt } from './ui/Receipt'
 import { Subtitles } from './ui/Subtitles'
 import { Talk } from './ui/Talk'
+import { Visit } from './ui/Visit'
 
 const loadWorld = () => import('./scene/World')
 const World = lazy(loadWorld)
@@ -32,6 +33,8 @@ export default function App() {
   const [fonts, setFonts] = useState(false)
   const [drawn, setDrawn] = useState(false)
   const [solid] = useState(has3D)
+  const [santa, setSanta] = useState<Scene | null>(null)
+  const [arranging, setArranging] = useState(false)
   const audio = useRef<PartyAudio | null>(null)
   /** Goes up whenever the story changes course, so an older thread knows to stop. */
   const run = useRef(0)
@@ -39,6 +42,12 @@ export default function App() {
   const setPhase = useCallback((p: Phase) => {
     stage.phase = p
     setPhaseState(p)
+  }, [])
+
+  const host = useCallback((s: Scene) => {
+    setScene(s)
+    const [first, second, ...rest] = s.lines
+    fetchAhead([first, second, s.freeze, ...rest, s.shh, ...s.canned].filter(Boolean))
   }, [])
 
   const fetchScene = useCallback(async () => {
@@ -53,13 +62,12 @@ export default function App() {
       if (!r) throw new Error()
       const got = await r.json()
       if (!r.ok) throw new Error(got.error)
-      setScene(got)
-      const [first, second, ...rest] = got.lines as Line[]
-      fetchAhead([first, second, got.freeze, ...rest, got.shh, ...got.canned].filter(Boolean))
+      if (got.who === 'santa') setSanta(got)
+      host(got)
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith('The party') ? e.message : 'Could not reach the party. Check your connection.')
     }
-  }, [])
+  }, [host])
 
   useEffect(() => {
     fetchScene()
@@ -161,10 +169,13 @@ export default function App() {
     const typed = typeof body === 'string'
     const answer = scene.backup ? Promise.resolve({ ...scene.canned[Math.floor(Math.random() * scene.canned.length)], question: undefined }) : fetch('/api/talk', {
       method: 'POST',
-      headers: { 'X-Party': '1', 'Content-Type': typed ? 'application/json' : body.type },
+      headers: { 'X-Party': '1', 'Content-Type': typed ? 'application/json' : body.type, ...(scene.visit ? { 'X-Visit': scene.visit } : {}) },
       body: typed ? JSON.stringify({ text: body }) : body,
       signal: AbortSignal.timeout(20000),
-    }).then((r) => (r.ok ? r.json() : Promise.reject(new Error()))).catch(() => scene.canned[Math.floor(Math.random() * scene.canned.length)])
+    }).then((r) => {
+      if (r.status === 410) return { speaker: 'calendar', text: 'This party ended a while ago. Type your username again for another.', question: undefined }
+      return r.ok ? r.json() : Promise.reject(new Error())
+    }).catch(() => scene.canned[Math.floor(Math.random() * scene.canned.length)])
     const [got] = await Promise.all([answer, wait(1100)])
     stage.glancing = false
     if (run.current !== mine) return setBusy(false)
@@ -190,6 +201,15 @@ export default function App() {
     setPhase('hallway')
   }
 
+  const doMe = () => {
+    leave()
+    setTimeout(() => document.getElementById('github-user')?.focus(), 60)
+  }
+
+  const found = scene?.receipt.length ?? 0
+  const intro = scene?.who === 'santa' ? 'Santa has gone to bed. His apps are throwing a party, and they are talking about him.'
+    : scene?.who === 'guest' ? `${scene.name} has gone to bed. ${found ? 'The tree brought commits, and everyone is talking.' : 'The tree found nothing suspicious, and everyone is furious.'}`
+    : 'You have logged off. Your apps are throwing a party, and they are talking about you.'
   const inHall = phase === 'loading' || phase === 'hallway'
   return (
     <main data-phase={phase}>
@@ -212,11 +232,13 @@ export default function App() {
               <p>Someone is putting the lights on.</p>
             ) : (
               <>
-                <p>{scene?.who === 'santa' ? 'Santa has gone to bed. His apps are throwing a party, and they are talking about him.' : 'You have logged off. Your apps are throwing a party, and they are talking about you.'}</p>
+                <p>{intro}</p>
                 <div className="choices">
-                  <button className="main" onClick={listen}>Listen at the door</button>
-                  <button className="plain" onClick={walkIn}>Walk straight in</button>
+                  <button className="main" disabled={arranging} onClick={listen}>Listen at the door</button>
+                  <button className="plain" disabled={arranging} onClick={walkIn}>Walk straight in</button>
+                  {scene?.who === 'guest' && santa && <button className="plain" onClick={() => host(santa)}>Back to Santa's party</button>}
                 </div>
+                {scene?.who === 'santa' && !scene.backup && <Visit onBusy={setArranging} onParty={host} />}
               </>
             )}
           </motion.header>
@@ -229,10 +251,10 @@ export default function App() {
       {phase === 'hanging' && <Talk busy={busy} onAsk={ask} saved={scene?.backup} />}
 
       <nav className="corner">
+        {phase === 'hanging' && scene?.who === 'santa' && !scene.backup && <button className="plain" onClick={doMe}>Now do me</button>}
         {phase === 'hanging' && <button className="plain" onClick={leave}>Back out slowly</button>}
         {!inHall && <button className="plain" aria-pressed={muted} onClick={() => { audio.current?.mute(!muted); setMuted(!muted) }}>{muted ? 'Turn sound on' : 'Turn sound off'}</button>}
       </nav>
-      {inHall && scene?.staged && <p className="notice">Santa's accounts are staged. GitHub, Notion and Google Calendar are trademarks of their owners, who are not involved in this project.</p>}
     </main>
   )
 }

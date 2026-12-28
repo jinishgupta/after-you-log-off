@@ -3,6 +3,7 @@
 Plain code decides what is true. The model only ever writes jokes about these findings.
 """
 import re
+from collections import Counter
 from datetime import date, datetime, timedelta
 
 STOP = {"the", "a", "an", "and", "of", "to", "for", "my", "start", "attempt", "ships", "ship",
@@ -128,14 +129,48 @@ def quiet_calendar(facts, today):
                           f"Last calendar event was {nice(when(last))}", [last])
 
 
+def dated(d, today):
+    return nice(d) + ("" if d.year == today.year else f" {d.year}")
+
+
+def same_message(facts, today):
+    said = [c for c in facts if c["kind"] == "commit" and c["data"]["message"]
+            and not re.match(r"merge\b|initial commit|first commit", c["data"]["message"], re.I)]
+    for message, n in Counter(c["data"]["message"].lower() for c in said).most_common(1):
+        if n >= 3:
+            same = [c for c in said if c["data"]["message"].lower() == message]
+            yield finding("same-message", "same message", "One commit message, many commits",
+                          f"Wrote \"{same[0]['data']['message']}\" {n} times", same[:1])
+
+
+def gone_quiet(facts, today):
+    """The biggest project nobody has touched for four months."""
+    left = [r for r in facts if r["kind"] == "repo" and r["data"]["commits"] >= 3 and (today - when(r).date()).days > 120]
+    for r in sorted(left, key=lambda r: -r["data"]["commits"])[:1]:
+        last = max((c for c in facts if c["kind"] == "commit" and c["data"]["repo"] == r["data"]["repo"]), key=when)
+        said = f". The last one said \"{last['data']['message']}\"" if last["data"]["message"] else ""
+        yield finding(f"quiet-{r['data']['repo']}", "gone quiet", r["data"]["repo"],
+                      f"No commits since {dated(when(last).date(), today)}{said}", [last])
+
+
+def weekends(facts, today):
+    recent = [c for c in facts if c["kind"] == "commit" and (today - when(c).date()).days <= 365]
+    off = [c for c in recent if when(c).weekday() >= 5]
+    if len(off) >= 5 and len(off) * 4 >= len(recent):
+        yield finding("weekend-commits", "weekend work", "Weekends off",
+                      f"{len(off)} of {len(recent)} commits were on a weekend", [max(off, key=when)])
+
+
+# A visitor brings only their public GitHub, so these checks need nothing else.
+VISITOR_CHECKS = (famous_last_words, night_shift, same_message, gone_quiet, weekends, ghost_projects)
 CHECKS = (slipped_promises, abandoned_plans, broken_habits, night_owl, famous_last_words, night_shift, ghost_projects, quiet_calendar)
 
 
-def find_gossip(facts, today):
+def find_gossip(facts, today, checks=CHECKS):
     if isinstance(today, str):
         today = date.fromisoformat(today)
     seen, out = set(), []
-    for check in CHECKS:
+    for check in checks:
         for f in check(facts, today):
             if f["id"] not in seen:
                 seen.add(f["id"])
