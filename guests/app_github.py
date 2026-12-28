@@ -5,12 +5,21 @@ from common import card, local
 from gateway import GatewayError, call, call_json
 
 
+def theirs(commit, me):
+    """Shared repos hold other people's commits. GitHub links a commit to an account only if it knows
+    the email used, so names the owner commits under count too."""
+    login, names = me.get("github_author"), me.get("github_names", [])
+    if not login:
+        return True
+    return (commit.get("author") or {}).get("login", "").lower() == login.lower() \
+        or commit["commit"]["author"]["name"].lower() in {n.lower() for n in names}
+
+
 def facts(me):
     out = []
     for full in me["github_repos"]:
         name = full.split("/")[-1]
-        author = f"&author={me['github_author']}" if me.get("github_author") else ""
-        commits = call_json("github", f"/repos/{full}/commits?per_page=100{author}")
+        commits = [c for c in call_json("github", f"/repos/{full}/commits?per_page=100") if theirs(c, me)]
         cards = []
         for c in commits:
             message = re.sub(r"\s+", " ", c["commit"]["message"].split("\n")[0])[:80]

@@ -48,6 +48,7 @@ if (((& fly sprites grants list -o $Org) -join "`n") -notmatch 'host-asks-guests
 Invoke-Fly services register -o $Org party-notion http --port 8080 --protocol http --restart always '--' sh -c 'cd ~/party && PARTY=santa HOST=0.0.0.0 PORT=8080 exec python3 host/server.py'
 if ((Get-Content who.json -Raw | ConvertFrom-Json).me) {
   Invoke-Fly services register -o $Org party-notion me --port 8081 --protocol http --restart always '--' sh -c 'cd ~/party && PARTY=me HOST=0.0.0.0 PORT=8081 exec python3 host/server.py'
+  Invoke-Fly services restart -o $Org party-notion me
 }
 Invoke-Fly services restart -o $Org party-notion http
 Invoke-Fly exec -o $Org -s party-notion --timeout 5m '--' sh -c "cd ~/party && sh run_party.sh santa$(if ($HandWritten) { ' --hand-written' })"

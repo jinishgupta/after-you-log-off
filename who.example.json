@@ -17,6 +17,7 @@
       "YOUR-GITHUB-NAME/a-repo"
     ],
     "github_author": "YOUR-GITHUB-NAME",
+    "github_names": ["The name on your commits"],
     "notion_pages": [
       "ID of a page you shared"
     ],

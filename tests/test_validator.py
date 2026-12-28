@@ -48,12 +48,24 @@ class Validator(unittest.TestCase):
             self.assertEqual(ask.call_count, 2)
 
     def test_gemini_down_is_reported(self):
-        with mock.patch.object(writer, "ask", side_effect=GatewayError("down")):
+        with mock.patch.object(writer, "ask", side_effect=GatewayError("down")), mock.patch.object(writer.time, "sleep"):
             self.assertEqual(writer.write_scene(FOUND), (None, ["down"]))
 
 
 def spoken(sound):
     return {"candidates": [{"content": {"parts": [{"inlineData": {"data": base64.b64encode(sound).decode()}}]}}]}
+
+
+class Scene(unittest.TestCase):
+    def test_a_busy_gemini_is_asked_again(self):
+        good = [{**ln, "delivery": ""} for ln in run_party.match_cites(SCENE["lines"], FOUND)]
+        with mock.patch.object(writer, "ask", side_effect=[GatewayError("503"), [], good]) as ask, \
+                mock.patch.object(writer.time, "sleep") as nap:
+            self.assertEqual(writer.write_scene(FOUND), (good, []))
+        self.assertEqual([c.args[0] for c in nap.call_args_list], [0, 5, 0])
+        self.assertIn("rejected", ask.call_args.args[1])
+        with mock.patch.object(writer, "ask", side_effect=GatewayError("503")), mock.patch.object(writer.time, "sleep"):
+            self.assertEqual(writer.write_scene(FOUND), (None, ["503"]))
 
 
 class Nightly(unittest.TestCase):

@@ -7,6 +7,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "host"), str(ROOT / "guests")]
 import app_calendar  # noqa: E402
+import app_github  # noqa: E402
 import app_notion  # noqa: E402
 from checks import find_gossip  # noqa: E402
 
@@ -64,6 +65,17 @@ class NotionDates(unittest.TestCase):
             self.assertEqual(app_notion.typed_date(text), "2026-03-01")
         for text in ("Our target is happiness", "Target: Smarch 1, 2026", "March 1, 2026"):
             self.assertIsNone(app_notion.typed_date(text))
+
+
+class GitHub(unittest.TestCase):
+    def test_only_the_owners_commits_count(self):
+        def commit(sha, name, login=None):
+            return {"sha": sha, "html_url": "", "author": login and {"login": login},
+                    "commit": {"message": sha, "author": {"name": name, "date": "2026-05-01T10:00:00Z"}}}
+        found = [commit("linked", "X", "Owner"), commit("unlinked", "The Owner"), commit("teammate", "Friend", "friend")]
+        me = {"github_repos": ["a/b"], "utc_offset": "+00:00", "github_author": "owner", "github_names": ["the owner"]}
+        with mock.patch.object(app_github, "call_json", return_value=found), mock.patch.object(app_github, "call"):
+            self.assertEqual([c["data"].get("message") for c in app_github.facts(me)], ["linked", "unlinked", None])
 
 
 if __name__ == "__main__":
