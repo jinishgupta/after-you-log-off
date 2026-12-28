@@ -113,6 +113,13 @@ class Voices(unittest.TestCase):
         self.assertIn("whisper", said["speechMetadata"]["style"])
         self.assertIn("<laugh>", said["text"])
 
+    def test_small_copies_are_preferred(self):
+        with mock.patch.object(voices, "call_json", return_value=spoken(b"RIFF")):
+            voices.perform(SCENE["shh"], patient=True)
+        take = next(voices.CACHE.glob("*.wav"))
+        take.with_suffix(".mp3").write_bytes(b"small")
+        self.assertEqual(voices.perform(SCENE["shh"]), (b"small", "mp3"))
+
     def test_waits_when_told_to_slow_down(self):
         answer = spoken(b"RIFF")
         with mock.patch.object(voices, "call_json", side_effect=[GatewayError("gemini answered 429"), answer]), \

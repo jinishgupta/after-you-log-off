@@ -35,6 +35,8 @@ export class PartyAudio {
   private buffers = new Map<string, Promise<AudioBuffer | null>>()
   private timer = 0
   private stopLine: (() => void) | null = null
+  /** Goes up with every line or hush, so a line that finishes loading late knows not to start */
+  private turn = 0
   muted = false
   /** Online voices send the words to the browser's maker, so only the made-up party may use them */
   staged = false
@@ -215,6 +217,7 @@ export class PartyAudio {
   }
 
   hush() {
+    this.turn++
     this.stopLine?.()
     this.stopLine = null
     window.speechSynthesis?.cancel()
@@ -224,7 +227,10 @@ export class PartyAudio {
 
   async say(line: Line) {
     this.hush()
-    const buffer = await this.load(line)
+    const turn = this.turn
+    let late = false
+    const buffer = await Promise.race([this.load(line), wait(8000).then(() => ((late = true), null))])
+    if (turn !== this.turn) return
     stage.speaker = line.speaker
     let live = true
     let done!: () => void
@@ -257,7 +263,7 @@ export class PartyAudio {
       read()
       await Promise.race([ended, wait(buffer.duration * 1000 + 400)])
     } else {
-      const speaks = 'speechSynthesis' in window && !this.muted && this.readOut(line, done)
+      const speaks = !late && 'speechSynthesis' in window && !this.muted && this.readOut(line, done)
       const started = performance.now()
       const flap = () => {
         if (!live) return

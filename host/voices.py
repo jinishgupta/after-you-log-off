@@ -56,8 +56,9 @@ def perform(line, patient=False):
     """Return (bytes, extension). Finished takes are kept, so a rerun only records what changed."""
     key = hashlib.sha256("|".join([MODEL, CAST[line["speaker"]][0], direction(line), line.get("say") or line["text"]]).encode()).hexdigest()[:20]
     kept = CACHE / f"{key}.wav"
-    if kept.exists():
-        return kept.read_bytes(), "wav"
+    for ext in ("mp3", "wav"):  # tools/shrink_voices.py makes the MP3s, which load six times faster
+        if (take := kept.with_suffix("." + ext)).exists():
+            return take.read_bytes(), ext
     turns = [(m, w) for m in (MODEL, SPARE) for w in ((0, 20, 45) if patient else (0,))]
     spent = set()
     for model, wait in turns:
