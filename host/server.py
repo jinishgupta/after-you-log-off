@@ -1,0 +1,158 @@
+"""Serve one party. PARTY=santa is the public one; PARTY=me runs as a separate, private service."""
+import json
+import mimetypes
+import os
+import secrets
+import sys
+from http import cookies
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "host"))
+
+from gateway import GatewayError, call_json  # noqa: E402
+from talk import Limits, Voices, reply  # noqa: E402
+
+PARTY = os.environ.get("PARTY", "santa")
+if PARTY not in ("santa", "me"):
+    raise SystemExit("PARTY must be santa or me")
+DATA, SITE = ROOT / "data" / PARTY, ROOT / "web" / "dist"
+LIMITS = Limits(int(os.environ.get("ASKS_PER_VISITOR", 5)), int(os.environ.get("ASKS_PER_DAY", 100)))
+VOICES = Voices()
+MAX_BODY = 600_000  # about 8 seconds of compressed speech, with room to spare
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("font/woff2", ".woff2")
+
+
+def inside(folder, path):
+    """The file at path, only if it really is inside folder."""
+    target = (folder / path.lstrip("/")).resolve()
+    return target if target.is_relative_to(folder.resolve()) and target.is_file() else None
+
+
+def load(name):
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def send(self, status, body, kind="application/json", headers=()):
+        if not isinstance(body, bytes):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in headers:
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True  # the visitor left before the end
+
+    def file(self, path, cache):
+        kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        self.send(200, path.read_bytes(), kind, [("Cache-Control", cache)])
+
+    def do_GET(self):
+        path = unquote(urlparse(self.path).path)
+        if path == "/api/party":
+            try:
+                scene = load("scene.json")
+            except FileNotFoundError:
+                return self.send(503, {"error": "The party has not started. Run host/run_party.py first."})
+            return self.send(200, {**scene, "can_nag": PARTY == "me" and bool(os.environ.get("NAG_REPO"))},
+                             headers=[("Cache-Control", "no-store")])
+        if path.startswith("/audio/reply/"):
+            got = VOICES.get(path.rsplit("/", 1)[1])
+            return self.send(200, *got, headers=[("Cache-Control", "no-store")]) if got else self.send(404, {"error": "No such recording"})
+        if path.startswith("/audio/"):
+            found = inside(DATA / "audio", path[len("/audio/"):])
+            return self.file(found, "no-cache") if found else self.send(404, {"error": "No such recording"})
+        found = inside(SITE, path) or (inside(SITE, "index.html") if "." not in path else None)
+        if not found:
+            return self.send(404, {"error": "Not found"})
+        self.file(found, "public, max-age=31536000, immutable" if "/assets/" in path else "no-cache")
+
+    do_HEAD = do_GET
+
+    def visitor(self):
+        jar = cookies.SimpleCookie(self.headers.get("Cookie", ""))
+        return jar["guest"].value[:64] if "guest" in jar else None
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+        except ValueError:
+            size = -1
+        if not 0 < size <= MAX_BODY:
+            # Swallow a moderate overrun, or the sender sees a dropped connection instead of this message.
+            left = min(max(size, 0), 8_000_000)
+            while left > 0 and (chunk := self.rfile.read(min(left, 65536))):
+                left -= len(chunk)
+            self.close_connection = True
+            return self.send(413, {"error": "That was too long. Keep it under 8 seconds."})
+        body = self.rfile.read(size)
+        # A custom header cannot be sent by another site's form, so this blocks forged requests.
+        if self.headers.get("X-Party") != "1":
+            return self.send(403, {"error": "Open the party page to do this."})
+        if path == "/api/talk":
+            return self.talk(body)
+        if path == "/api/nag" and PARTY == "me":
+            return self.nag(body)
+        self.send(404, {"error": "Not found"})
+
+    def talk(self, body):
+        kind = self.headers.get("Content-Type", "").split(";")[0].strip()
+        text, audio = "", b""
+        if kind == "application/json":
+            try:
+                text = str(json.loads(body).get("text", ""))[:300]
+            except (ValueError, AttributeError):
+                return self.send(400, {"error": "Could not read that question."})
+        elif kind.startswith("audio/"):
+            audio = body
+        else:
+            return self.send(415, {"error": "Send speech or text."})
+        guest = self.visitor()
+        extra = []
+        if not guest:
+            guest = secrets.token_urlsafe(12)
+            extra = [("Set-Cookie", f"guest={guest}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400")]
+        self.send(200, reply(load("scene.json"), load("findings.json"), LIMITS, VOICES, guest, text, audio, kind), headers=extra)
+
+    def nag(self, body):
+        """The only thing that writes to an account, and only when its owner clicks."""
+        repo = os.environ.get("NAG_REPO")
+        try:
+            wanted = json.loads(body).get("id")
+        except (ValueError, AttributeError):
+            wanted = None
+        item = next((f for f in load("findings.json") if f["id"] == wanted), None)
+        if not repo or not item:
+            return self.send(404, {"error": "That item is no longer on the note."})
+        try:
+            issue = call_json("github", f"/repos/{repo}/issues", body={
+                "title": f"Finish it: {item['title']}",
+                "body": f"{item['detail']}\n\nYour apps were talking about this at the party."})
+            self.send(200, {"url": issue["html_url"]})
+        except (GatewayError, KeyError) as e:
+            print(f"nag: {e}", file=sys.stderr)
+            self.send(502, {"error": "GitHub did not accept the issue. Check the GitHub connector."})
+
+    def log_message(self, fmt, *args):
+        if os.environ.get("DEBUG"):
+            super().log_message(fmt, *args)
+
+
+if __name__ == "__main__":
+    host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", 8080))
+    print(f"Party for {PARTY} at http://{host}:{port}", flush=True)
+    ThreadingHTTPServer((host, port), Handler).serve_forever()

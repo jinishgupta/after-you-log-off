@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+who.json
+__pycache__/
+*.pyc
+.env*
+.claude/
+seed/out/
+party.tar
+SUBMISSION.md

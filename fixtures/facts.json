@@ -1,0 +1,16 @@
+{
+  "who": "santa",
+  "today": "2026-12-28",
+  "facts": [
+    {"id": "gh-sleigh-1", "app": "github", "kind": "commit", "date": "2026-11-20T16:05:00", "text": "Commit to sleigh-v2: \"add seatbelts (elves complained)\"", "source_url": "", "data": {"repo": "sleigh-v2", "message": "add seatbelts (elves complained)"}},
+    {"id": "gh-sleigh-2", "app": "github", "kind": "commit", "date": "2026-12-02T03:12:00", "text": "Commit to sleigh-v2: \"final final\"", "source_url": "", "data": {"repo": "sleigh-v2", "message": "final final"}},
+    {"id": "gh-sleigh", "app": "github", "kind": "repo", "date": "2026-12-02T03:12:00", "text": "Repo sleigh-v2: 2 commits, has a README", "source_url": "", "data": {"repo": "sleigh-v2", "commits": 2, "first_commit": "2026-11-20", "has_readme": true}},
+    {"id": "gh-diet-1", "app": "github", "kind": "commit", "date": "2026-01-02T11:40:00", "text": "Commit to santa-diet: \"add cookies\"", "source_url": "", "data": {"repo": "santa-diet", "message": "add cookies"}},
+    {"id": "gh-diet", "app": "github", "kind": "repo", "date": "2026-01-02T11:40:00", "text": "Repo santa-diet: 1 commit, no README", "source_url": "", "data": {"repo": "santa-diet", "commits": 1, "first_commit": "2026-01-02", "has_readme": false}},
+    {"id": "cal-diet", "app": "calendar", "kind": "event", "date": "2026-01-02T08:00:00", "text": "Event: Start diet (attempt 203)", "source_url": "", "data": {"title": "Start diet (attempt 203)", "recurring": true}},
+    {"id": "cal-sleep", "app": "calendar", "kind": "event", "date": "2026-12-01T21:00:00", "text": "Event: Sleep early", "source_url": "", "data": {"title": "Sleep early", "recurring": false}},
+    {"id": "cal-sleigh", "app": "calendar", "kind": "event", "date": "2026-12-18T09:00:00", "text": "Event: Sleigh v2 ships", "source_url": "", "data": {"title": "Sleigh v2 ships", "recurring": false}},
+    {"id": "nt-elf", "app": "notion", "kind": "page", "date": "2026-03-01T00:00:00", "text": "Page: Elf Wellbeing: Five-Year Plan. Target 1 March 2026. 0 of 6 done", "source_url": "", "data": {"title": "Elf Wellbeing: Five-Year Plan", "target": "2026-03-01", "done": 0, "total": 6}},
+    {"id": "nt-naughty", "app": "notion", "kind": "page", "date": "2026-12-01T00:00:00", "text": "Page: Naughty List (no password)", "source_url": "", "data": {"title": "Naughty List (no password)", "target": null, "done": 0, "total": 0}}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "santa": {
+    "utc_offset": "+02:00",
+    "github_repos": [
+      "YOUR-GITHUB-NAME/sleigh-v2",
+      "YOUR-GITHUB-NAME/santa-diet"
+    ],
+    "notion_pages": [
+      "ID of Elf Wellbeing",
+      "ID of Naughty List"
+    ],
+    "calendar_connector": "Santa calendar"
+  },
+  "me": {
+    "utc_offset": "+05:30",
+    "github_repos": [
+      "YOUR-GITHUB-NAME/a-repo"
+    ],
+    "github_author": "YOUR-GITHUB-NAME",
+    "notion_pages": [
+      "ID of a page you shared"
+    ],
+    "calendar_connector": "My calendar"
+  }
+}

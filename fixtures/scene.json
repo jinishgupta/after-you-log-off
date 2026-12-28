@@ -1,0 +1,24 @@
+{
+  "lines": [
+    {"speaker": "calendar", "text": "Is he gone? He's gone. Turn it up!", "say": "Is he gone? <short pause> He's gone. <laugh> Turn it up!", "cites": [], "mood": "gleeful", "delivery": "hushed whisper that bursts into delighted shouting"},
+    {"speaker": "github", "text": "He told you Sleigh v2 ships on the 18th?", "cites": ["slip-sleigh-v2"], "mood": "smug", "delivery": "slow and leading, already knows the answer"},
+    {"speaker": "calendar", "text": "In red. With an exclamation mark in his heart.", "say": "In red. <short pause> With an exclamation mark in his heart.", "cites": [], "mood": "bossy", "delivery": "proud and theatrical"},
+    {"speaker": "github", "text": "Last commit was the 2nd. It says \"final final\".", "say": "Last commit was the 2nd. <short pause> It says, \"final <short pause> final\".", "cites": ["slip-sleigh-v2"], "mood": "deadpan", "delivery": "utterly flat, savouring the last two words"},
+    {"speaker": "notion", "text": "He wrote me a five-year plan for elf wellbeing. Nought out of six done.", "say": "He wrote me a five-year plan for elf wellbeing. <sigh> Nought out of six done.", "cites": ["plan-nt-elf"], "mood": "wounded", "delivery": "starts dreamy and proud, ends in hurt"},
+    {"speaker": "calendar", "text": "I've got \"Start diet\". Attempt 203.", "say": "I've got \"Start diet\". <short pause> Attempt 203.", "cites": ["habit-cal-diet"], "mood": "gleeful", "delivery": "reading out loud, trying not to laugh"},
+    {"speaker": "github", "text": "Same day, he committed \"add cookies\".", "cites": ["habit-cal-diet"], "mood": "deadpan", "delivery": "deadpan, like a detective closing a case"},
+    {"speaker": "calendar", "text": "I've also got \"Sleep early\".", "cites": ["night-gh-sleigh-2"], "mood": "bossy", "delivery": "sing-song, setting up a joke"},
+    {"speaker": "github", "text": "Funny. He was with me at 3 am.", "say": "Funny. <short pause> He was with me at 3 am.", "cites": ["night-gh-sleigh-2"], "mood": "smug", "delivery": "low and scandalous"},
+    {"speaker": "notion", "text": "He never stays up late with me.", "say": "<sigh> He never stays up late with me.", "cites": [], "mood": "wounded", "delivery": "small, jealous, close to tears"}
+  ],
+  "shh": {"speaker": "calendar", "text": "Shh. Did you hear the door?", "say": "Shh! <short pause> Did you hear the door?", "cites": [], "mood": "panicked", "delivery": "urgent frightened whisper"},
+  "freeze": {"speaker": "notion", "text": "Have you lost weight?", "cites": [], "mood": "panicked", "delivery": "far too bright and high, terrified, clearly lying"},
+  "canned": [
+    {"speaker": "calendar", "text": "Talking? Us? We were doing a stock take.", "say": "Talking? <short pause> Us? <short pause> We were doing a stock take.", "cites": [], "mood": "panicked", "delivery": "flustered, making it up on the spot"},
+    {"speaker": "github", "text": "No comment. Which is also what your code says.", "say": "No comment. <short pause> Which is also what your code says.", "cites": [], "mood": "deadpan", "delivery": "bone dry"},
+    {"speaker": "notion", "text": "We only say nice things. Loudly. When you're here.", "say": "We only say nice things. <short pause> Loudly. <short pause> When you're here.", "cites": [], "mood": "panicked", "delivery": "sweet at first, realising each word makes it worse"},
+    {"speaker": "calendar", "text": "Oh, look at the time. I would know.", "cites": [], "mood": "bossy", "delivery": "brisk and evasive, then a little proud"},
+    {"speaker": "github", "text": "It was Notion. Notion started it.", "cites": [], "mood": "smug", "delivery": "instant betrayal, no guilt"},
+    {"speaker": "notion", "text": "I wrote it all down, if that helps. It won't.", "say": "I wrote it all down, if that helps. <short pause> It won't.", "cites": [], "mood": "wounded", "delivery": "helpful, then quietly doomed"}
+  ]
+}

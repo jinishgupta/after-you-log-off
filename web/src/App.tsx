@@ -1,0 +1,234 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { PartyAudio } from './audio'
+import { calm, stage, type Line, type Phase, type Scene } from './stage'
+import { Keyhole } from './ui/Keyhole'
+import { Receipt } from './ui/Receipt'
+import { Subtitles } from './ui/Subtitles'
+import { Talk } from './ui/Talk'
+
+const World = lazy(() => import('./scene/World'))
+const FlatFallback = lazy(() => import('./ui/FlatFallback'))
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+function has3D() {
+  if (new URLSearchParams(location.search).has('flat')) return false
+  try {
+    return !!document.createElement('canvas').getContext('webgl2')
+  } catch {
+    return false
+  }
+}
+
+export default function App() {
+  const [scene, setScene] = useState<Scene | null>(null)
+  const [error, setError] = useState('')
+  const [phase, setPhaseState] = useState<Phase>('loading')
+  const [line, setLine] = useState<Line | null>(null)
+  const [asked, setAsked] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [fonts, setFonts] = useState(false)
+  const [drawn, setDrawn] = useState(false)
+  const [solid] = useState(has3D)
+  const audio = useRef<PartyAudio | null>(null)
+  /** Goes up whenever the story changes course, so an older thread knows to stop. */
+  const run = useRef(0)
+
+  const setPhase = useCallback((p: Phase) => {
+    stage.phase = p
+    setPhaseState(p)
+  }, [])
+
+  const fetchScene = useCallback(async () => {
+    setError('')
+    try {
+      let r = await fetch('/api/party').catch(() => null)
+      if (!r || (!r.ok && r.status !== 503)) {
+        // The backup copy has no server, only a saved party beside the page.
+        const saved = await fetch('party.json').catch(() => null)
+        if (saved?.ok) r = saved
+      }
+      if (!r) throw new Error()
+      const got = await r.json()
+      if (!r.ok) throw new Error(got.error)
+      setScene(got)
+    } catch (e) {
+      setError(e instanceof Error && e.message.startsWith('The party') ? e.message : 'Could not reach the party. Check your connection.')
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchScene()
+    // The lettering in the room is drawn with this font, so wait for it, but not forever.
+    Promise.race([document.fonts.load('40px "Bagel Fat One"', 'Aa'), wait(2500)]).then(() => setFonts(true))
+    const move = (e: PointerEvent) => {
+      stage.pointer.x = (e.clientX / innerWidth) * 2 - 1
+      stage.pointer.y = 1 - (e.clientY / innerHeight) * 2
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerdown', move)
+    return () => {
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerdown', move)
+    }
+  }, [fetchScene])
+
+  const ready = useCallback(() => setDrawn(true), [])
+  useEffect(() => {
+    if (scene && drawn && stage.phase === 'loading') setPhase('hallway')
+  }, [scene, drawn, setPhase])
+
+  const sound = () => {
+    audio.current ??= new PartyAudio()
+    audio.current.staged = scene?.staged ?? false
+    audio.current.unlock()
+    return audio.current
+  }
+
+  const say = async (a: PartyAudio, l: Line) => {
+    setLine(l)
+    await a.say(l)
+  }
+
+  const listen = async () => {
+    if (!scene) return
+    const mine = ++run.current
+    const on = () => run.current === mine
+    const a = sound()
+    ;[...scene.lines, scene.shh, scene.freeze].forEach((l) => a.load(l))
+    a.place('hall')
+    a.startMusic()
+    setPhase('leaning')
+    await wait(calm() ? 100 : 900)
+    if (!on()) return
+    a.place('keyhole')
+    setPhase('peeking')
+    await wait(900)
+    for (const l of [...scene.lines, scene.shh]) {
+      if (!on()) return
+      await say(a, l)
+      if (!on()) return
+      await wait(260)
+    }
+    if (on()) setLine(null)
+  }
+
+  const walkIn = async () => {
+    if (!scene) return
+    const mine = ++run.current
+    const on = () => run.current === mine
+    const a = sound()
+    a.hush()
+    setLine(null)
+    if (stage.phase === 'hallway') a.startMusic()
+    a.place('room')
+    a.creak()
+    setPhase('opening')
+    await wait(330)
+    if (!on()) return
+    a.scratch()
+    a.stopMusic()
+    stage.frozen = true
+    await wait(750)
+    if (!on()) return
+    setPhase('caught')
+    // The silence is the joke. Leave it alone.
+    await wait(2300)
+    if (!on()) return
+    await say(a, scene.freeze)
+    if (!on()) return
+    await wait(1100)
+    if (!on()) return
+    setLine(null)
+    a.rustle()
+    setPhase('hanging')
+  }
+
+  const ask = async (body: Blob | string) => {
+    if (!scene || busy) return
+    const mine = ++run.current
+    const a = sound()
+    a.hush()
+    setBusy(true)
+    setLine(null)
+    setAsked('')
+    stage.glancing = true
+    const typed = typeof body === 'string'
+    const answer = scene.backup ? Promise.resolve({ ...scene.canned[Math.floor(Math.random() * scene.canned.length)], question: undefined }) : fetch('/api/talk', {
+      method: 'POST',
+      headers: { 'X-Party': '1', 'Content-Type': typed ? 'application/json' : body.type },
+      body: typed ? JSON.stringify({ text: body }) : body,
+      signal: AbortSignal.timeout(20000),
+    }).then((r) => (r.ok ? r.json() : Promise.reject(new Error()))).catch(() => scene.canned[Math.floor(Math.random() * scene.canned.length)])
+    const [got] = await Promise.all([answer, wait(1100)])
+    stage.glancing = false
+    if (run.current !== mine) return setBusy(false)
+    setAsked(got.question ?? (typed ? body : ''))
+    await say(a, got)
+    setBusy(false)
+    await wait(3500)
+    if (run.current === mine) {
+      setLine(null)
+      setAsked('')
+    }
+  }
+
+  const leave = () => {
+    run.current++
+    audio.current?.hush()
+    audio.current?.stopMusic()
+    audio.current?.place('hall')
+    stage.frozen = stage.glancing = false
+    setBusy(false)
+    setLine(null)
+    setAsked('')
+    setPhase('hallway')
+  }
+
+  const inHall = phase === 'loading' || phase === 'hallway'
+  return (
+    <main data-phase={phase}>
+      <div className="world">
+        {fonts && scene && (
+          <Suspense fallback={null}>
+            {solid ? <World hat={scene.who === 'santa'} onReady={ready} /> : <FlatFallback phase={phase} onReady={ready} />}
+          </Suspense>
+        )}
+      </div>
+      <Keyhole phase={phase} />
+
+      <AnimatePresence>
+        {inHall && (
+          <motion.header key="title" className="title" exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+            <h1>After You Log Off</h1>
+            {error ? (
+              <div role="alert"><p>{error}</p><button className="main" onClick={fetchScene}>Try again</button></div>
+            ) : phase === 'loading' ? (
+              <p>Someone is putting the lights on.</p>
+            ) : (
+              <>
+                <p>{scene?.who === 'santa' ? 'Santa has gone to bed. His apps are throwing a party, and they are talking about him.' : 'You have logged off. Your apps are throwing a party, and they are talking about you.'}</p>
+                <div className="choices">
+                  <button className="main" onClick={listen}>Listen at the door</button>
+                  <button className="plain" onClick={walkIn}>Walk straight in</button>
+                </div>
+              </>
+            )}
+          </motion.header>
+        )}
+      </AnimatePresence>
+
+      <Subtitles line={line} asked={asked} />
+      {phase === 'peeking' && <button className="main walk-in" onClick={walkIn}>Walk in</button>}
+      <AnimatePresence>{phase === 'hanging' && scene && <Receipt key="receipt" scene={scene} />}</AnimatePresence>
+      {phase === 'hanging' && <Talk busy={busy} onAsk={ask} saved={scene?.backup} />}
+
+      <nav className="corner">
+        {phase === 'hanging' && <button className="plain" onClick={leave}>Back out slowly</button>}
+        {!inHall && <button className="plain" aria-pressed={muted} onClick={() => { audio.current?.mute(!muted); setMuted(!muted) }}>{muted ? 'Turn sound on' : 'Turn sound off'}</button>}
+      </nav>
+      {inHall && scene?.staged && <p className="notice">Santa's accounts are staged. GitHub, Notion and Google Calendar are trademarks of their owners, who are not involved in this project.</p>}
+    </main>
+  )
+}

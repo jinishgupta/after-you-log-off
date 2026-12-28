@@ -1,0 +1,152 @@
+"""Compare facts from different apps and report where they disagree.
+
+Plain code decides what is true. The model only ever writes jokes about these findings.
+"""
+import re
+from datetime import date, datetime, timedelta
+
+STOP = {"the", "a", "an", "and", "of", "to", "for", "my", "start", "attempt", "ships", "ship",
+        "launch", "launches", "due", "deadline", "release", "santa", "v1", "v2", "v3", "new"}
+DEADLINE = re.compile(r"\b(ships?|launch(es)?|due|deadline|release[sd]?|deliver(y|s)?|demo)\b", re.I)
+LAST_WORDS = re.compile(r"\b(everything|all|project|finally)( is)? (done|finished|complete)|^(done|finished|final|completed)\b", re.I)
+SLEEP = re.compile(r"\b(sleep|bed ?time|early night|lights out)\b", re.I)
+
+
+def words(text):
+    return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in STOP and len(w) > 2}
+
+
+def when(fact):
+    return datetime.fromisoformat(fact["date"])
+
+
+def nice(d):
+    return f"{d.day} {d.strftime('%b')}"
+
+
+def clock(d):
+    return f"{d.hour % 12 or 12}:{d.minute:02d} {'am' if d.hour < 12 else 'pm'}"
+
+
+def finding(id_, check, title, detail, facts):
+    return {"id": id_, "check": check, "title": title, "detail": detail,
+            "fact_ids": [f["id"] for f in facts],
+            "sources": [{"app": f["app"], "label": f["text"], "url": f["source_url"]} for f in facts]}
+
+
+def slipped_promises(facts, today):
+    for e in facts:
+        if e["kind"] != "event" or not DEADLINE.search(e["data"]["title"]):
+            continue
+        if when(e).date() >= today:
+            continue
+        for r in (f for f in facts if f["kind"] == "repo"):
+            if not words(e["data"]["title"]) & words(r["data"]["repo"].replace("-", " ")):
+                continue
+            commits = [c for c in facts if c["kind"] == "commit" and c["data"]["repo"] == r["data"]["repo"]]
+            before = [c for c in commits if when(c) <= when(e)]
+            if not before:
+                continue
+            last = max(before, key=when)
+            if (when(e) - when(last)).days >= 7:
+                yield finding(
+                    f"slip-{r['data']['repo']}", "slipped promise", e["data"]["title"],
+                    f"Promised for {nice(when(e))}. Last commit {nice(when(last))}: \"{last['data']['message']}\"",
+                    [e, last])
+
+
+def broken_habits(facts, today):
+    for e in facts:
+        if e["kind"] != "event" or not e["data"].get("recurring"):
+            continue
+        for c in facts:
+            if (c["kind"] == "commit" and when(c).date() == when(e).date()
+                    and words(e["data"]["title"]) & words(c["data"]["repo"].replace("-", " "))):
+                yield finding(f"habit-{e['id']}", "broken habit", e["data"]["title"],
+                              f"Same day, committed \"{c['data']['message']}\"", [e, c])
+                break
+
+
+def night_owl(facts, today):
+    for e in facts:
+        if e["kind"] != "event" or not SLEEP.search(e["data"]["title"]):
+            continue
+        for c in facts:
+            gap = when(c) - when(e) if c["kind"] == "commit" else timedelta(-1)
+            if timedelta(0) < gap < timedelta(hours=12) and when(c).hour < 5:
+                yield finding(f"night-{c['id']}", "night owl", e["data"]["title"],
+                              f"Committed at {clock(when(c))} that night", [e, c])
+
+
+def abandoned_plans(facts, today):
+    for p in facts:
+        d = p["data"]
+        if p["kind"] == "page" and d.get("target") and d["total"] and d["done"] < d["total"]:
+            target = date.fromisoformat(d["target"])
+            if target < today:
+                yield finding(f"plan-{p['id']}", "abandoned plan", d["title"],
+                              f"Due {nice(target)}. {d['done']} of {d['total']} done", [p])
+
+
+def ghost_projects(facts, today):
+    for r in facts:
+        d = r["data"]
+        if r["kind"] == "repo" and d["commits"] == 1 and not d["has_readme"]:
+            if (today - date.fromisoformat(d["first_commit"])).days > 30:
+                yield finding(f"ghost-{d['repo']}", "ghost project", d["repo"],
+                              f"1 commit since {nice(date.fromisoformat(d['first_commit']))}. No README", [r])
+
+
+def famous_last_words(facts, today):
+    """Someone declared a project finished, then kept committing."""
+    by_repo = {}
+    for c in sorted((f for f in facts if f["kind"] == "commit"), key=when):
+        by_repo.setdefault(c["data"]["repo"], []).append(c)
+    for repo, commits in by_repo.items():
+        for i, c in enumerate(commits):
+            after = len(commits) - i - 1
+            if LAST_WORDS.search(c["data"]["message"]) and after:
+                yield finding(f"words-{repo}", "famous last words", repo,
+                              f"Said \"{c['data']['message']}\", then made {after} more commit{'' if after == 1 else 's'}", [c, commits[-1]])
+                break
+
+
+def night_shift(facts, today):
+    late = [c for c in facts if c["kind"] == "commit" and when(c).hour < 5 and (today - when(c).date()).days <= 365]
+    if len(late) >= 3:
+        worst = max(late, key=lambda c: (when(c).hour, when(c).minute))
+        yield finding("shift-commits", "night shift", "Working after midnight",
+                      f"{len(late)} commits after midnight this year. The latest was at {clock(when(worst))}", [worst])
+
+
+def quiet_calendar(facts, today):
+    events = [f for f in facts if f["kind"] == "event" and when(f).date() <= today]
+    if events:
+        last = max(events, key=when)
+        if (today - when(last).date()).days > 45:
+            yield finding("quiet-calendar", "quiet calendar", "Nothing on",
+                          f"Last calendar event was {nice(when(last))}", [last])
+
+
+CHECKS = (slipped_promises, abandoned_plans, broken_habits, night_owl, famous_last_words, night_shift, ghost_projects, quiet_calendar)
+
+
+def find_gossip(facts, today):
+    if isinstance(today, str):
+        today = date.fromisoformat(today)
+    seen, out = set(), []
+    for check in CHECKS:
+        for f in check(facts, today):
+            if f["id"] not in seen:
+                seen.add(f["id"])
+                out.append(f)
+    return out
+
+
+def receipt(findings, limit=3):
+    """One item per kind of slip first, so the note is varied."""
+    first, rest, kinds = [], [], set()
+    for f in findings:
+        (rest if f["check"] in kinds else first).append(f)
+        kinds.add(f["check"])
+    return (first + rest)[:limit]
