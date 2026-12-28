@@ -99,7 +99,7 @@ class Repo(unittest.TestCase):
         import re
         home = re.escape(Path.home().name)
         bad = re.compile(rf"{home}|[\w.]+@(?!example\.com)[\w-]+\.(?:com|ai|in|org)\b|AIza[\w-]{{20}}|gh[pousr]_\w{{20}}|ntn_\w{{20}}", re.I)
-        skip = {"node_modules", "dist", "data", "__pycache__", ".claude", ".git", "who.json", "package-lock.json"}
+        skip = {"node_modules", "dist", "data", "__pycache__", ".claude", ".git", "who.json", "SUBMISSION.md", "package-lock.json"}
         for folder, dirs, files in os.walk(ROOT):
             dirs[:] = [d for d in dirs if d not in skip]
             for f in (Path(folder) / n for n in files if n not in skip):

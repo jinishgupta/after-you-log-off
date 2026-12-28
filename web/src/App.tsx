@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { PartyAudio } from './audio'
+import { fetchAhead, PartyAudio } from './audio'
 import { calm, stage, type Line, type Phase, type Scene } from './stage'
 import { Keyhole } from './ui/Keyhole'
 import { Receipt } from './ui/Receipt'
@@ -54,6 +54,8 @@ export default function App() {
       const got = await r.json()
       if (!r.ok) throw new Error(got.error)
       setScene(got)
+      const [first, second, ...rest] = got.lines as Line[]
+      fetchAhead([first, second, got.freeze, ...rest, got.shh, ...got.canned].filter(Boolean))
     } catch (e) {
       setError(e instanceof Error && e.message.startsWith('The party') ? e.message : 'Could not reach the party. Check your connection.')
     }
@@ -99,7 +101,6 @@ export default function App() {
     const mine = ++run.current
     const on = () => run.current === mine
     const a = sound()
-    ;[...scene.lines, scene.shh, scene.freeze].forEach((l) => a.load(l))
     a.place('hall')
     a.startMusic()
     setPhase('leaning')

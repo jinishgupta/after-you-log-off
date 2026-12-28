@@ -23,6 +23,32 @@ const FEEL: Record<string, [pitch: number, rate: number]> = {
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 export const readingTime = (text: string) => 650 + text.split(/\s+/).length * 290
 
+const files = new Map<string, Promise<ArrayBuffer>>()
+const get = (url: string) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+
+/** A recording, asked for again if the first try hangs. On long routes some downloads stall for 10 seconds. */
+function file(url: string) {
+  let got = files.get(url)
+  if (!got) {
+    let done = false
+    const first = get(url).finally(() => (done = true))
+    got = Promise.any([first, wait(2500).then(() => (done ? first : get(url)))])
+    got.catch(() => files.delete(url))
+    files.set(url, got)
+  }
+  return got
+}
+
+/** Fetch recordings before anyone clicks, two at a time: many at once is what makes them stall. */
+export function fetchAhead(lines: Line[]) {
+  const urls = lines.flatMap((l) => l.audio ?? [])
+  const lane = async () => {
+    for (let url = urls.shift(); url; url = urls.shift()) await file(url).catch(() => {})
+  }
+  lane()
+  lane()
+}
+
 export class PartyAudio {
   private ctx = new AudioContext()
   private out = this.ctx.createGain()
@@ -72,9 +98,8 @@ export class PartyAudio {
     if (!line.audio) return Promise.resolve(null)
     let got = this.buffers.get(line.audio)
     if (!got) {
-      got = fetch(line.audio)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-        .then((b) => this.ctx.decodeAudioData(b))
+      got = file(line.audio)
+        .then((b) => this.ctx.decodeAudioData(b.slice(0))) // decoding empties what it is given
         .catch(() => null)
       this.buffers.set(line.audio, got)
     }
